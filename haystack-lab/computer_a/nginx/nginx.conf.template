@@ -1,0 +1,31 @@
+worker_processes 1;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    client_max_body_size 50M;
+
+    # Reverse-proxy front end on Computer A
+    server {
+        listen 8080;
+        server_name _;
+
+        # Direct photo object requests -> Computer B Photo Storage Service
+        location /store/ {
+            proxy_pass http://__COMPUTER_B_HOST__:5001/store/;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_pass_header X-Photo-Cache;
+        }
+
+        # Browser & Directory requests -> Computer A Directory Web Application
+        location / {
+            proxy_pass http://__DIRECTORY_APP_HOST__:5000/;
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_pass_header X-Directory-Cache;
+        }
+    }
+}

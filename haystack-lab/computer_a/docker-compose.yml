@@ -1,0 +1,42 @@
+services:
+  dir-mongo:
+    image: mongo:7
+    container_name: haystack_dir_mongo
+    volumes:
+      - mongo_data:/data/db
+    restart: unless-stopped
+
+  dir-redis:
+    image: redis:7-alpine
+    container_name: haystack_dir_redis
+    restart: unless-stopped
+
+  directory-app:
+    build: .
+    container_name: haystack_directory_app
+    environment:
+      - MONGO_URI=mongodb://dir-mongo:27017/
+      - DIR_REDIS_HOST=dir-redis
+      - DIR_REDIS_PORT=6379
+      - STORAGE_SERVICE_URL=http://${COMPUTER_B_IP:-host.docker.internal}:5001
+      - DIRECTORY_PORT=5000
+    depends_on:
+      - dir-mongo
+      - dir-redis
+    restart: unless-stopped
+
+  nginx-proxy:
+    image: nginx:1.27-alpine
+    container_name: haystack_nginx_frontend
+    ports:
+      - "8080:8080"
+    environment:
+      - COMPUTER_B_IP=${COMPUTER_B_IP:-host.docker.internal}
+    volumes:
+      - ./nginx/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+    depends_on:
+      - directory-app
+    restart: unless-stopped
+
+volumes:
+  mongo_data:

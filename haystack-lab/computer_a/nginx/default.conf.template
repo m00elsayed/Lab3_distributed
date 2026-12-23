@@ -1,0 +1,22 @@
+client_max_body_size 50M;
+
+server {
+    listen 8080;
+    server_name _;
+
+    # Direct photo object requests -> Computer B Photo Storage Service
+    location /store/ {
+        proxy_pass http://${COMPUTER_B_IP}:5001/store/;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_pass_header X-Photo-Cache;
+    }
+
+    # Browser & Directory requests -> Computer A Directory Web Application
+    location / {
+        proxy_pass http://directory-app:5000/;
+        proxy_set_header Host $http_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_pass_header X-Directory-Cache;
+    }
+}

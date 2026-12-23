@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Photo {{ photo.photo_id }} - Haystack</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 0 20px;
+            color: #222;
+            background: #f7f8fa;
+        }
+        .card {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 18px;
+            margin-bottom: 20px;
+        }
+        .badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 13px;
+        }
+        .hit { background: #d1fae5; color: #065f46; }
+        .miss { background: #fef3c7; color: #92400e; }
+        code {
+            background: #eef1f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: 220px 1fr;
+            row-gap: 8px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+        .preview {
+            max-width: 100%;
+            max-height: 480px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-top: 12px;
+            display: block;
+        }
+        .actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        button, .btn {
+            background: #1a56db;
+            color: #fff;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        .btn-secondary { background: #4b5563; }
+        .btn-danger { background: #dc2626; }
+    </style>
+</head>
+<body>
+    <div class="actions">
+        <a class="btn btn-secondary" href="/">&larr; Back to Directory</a>
+        <a class="btn" href="/photo/{{ photo.photo_id }}">Refresh Page (Test Both Caches)</a>
+        <a class="btn btn-secondary" href="{{ photo.object_url }}" target="_blank">Direct Object URL ({{ photo.object_url }})</a>
+        <form action="/photo/{{ photo.photo_id }}/delete" method="post" style="margin:0;">
+            <button type="submit" class="btn-danger">Delete Photo</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Cache &amp; Directory Lookup Status</h3>
+        <div class="meta-grid">
+            <div><strong>Directory Cache (Computer A):</strong></div>
+            <div>
+                <span class="badge {{ 'hit' if dir_cache_status == 'HIT' else 'miss' }}">
+                    {{ dir_cache_status }}
+                </span>
+                <span>
+                    {% if dir_cache_status == 'HIT' %}
+                    (Metadata served from Computer A Redis cache)
+                    {% else %}
+                    (Metadata fetched from Computer A MongoDB &amp; stored in Redis)
+                    {% endif %}
+                </span>
+            </div>
+
+            <div><strong>Photo Cache (Computer B):</strong></div>
+            <div>
+                <span id="photo-cache-badge" class="badge">Loading...</span>
+                <span id="photo-cache-desc"></span>
+            </div>
+
+            <div><strong>Photo ID:</strong></div>
+            <div><code>{{ photo.photo_id }}</code></div>
+
+            <div><strong>Filename:</strong></div>
+            <div>{{ photo.filename }} ({{ photo.content_type }}, {{ photo.size }} bytes)</div>
+
+            <div><strong>Haystack Volume &amp; Offset:</strong></div>
+            <div>Volume <code>{{ photo.volume_id }}.haystack</code> at byte offset <code>{{ photo.offset }}</code></div>
+
+            <div><strong>Object Reference Returned:</strong></div>
+            <div><code>{{ photo.object_url }}</code></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Photo Object (Fetched via NGINX Front-End &rarr; Computer B)</h3>
+        <img id="photo-img" class="preview" alt="{{ photo.filename }}">
+    </div>
+
+    <script>
+        (async function loadPhotoOnce() {
+            const objectUrl = "{{ photo.object_url }}";
+            const badge = document.getElementById("photo-cache-badge");
+            const desc = document.getElementById("photo-cache-desc");
+            const img = document.getElementById("photo-img");
+
+            const response = await fetch(objectUrl, { cache: "no-store" });
+            const cacheHeader = response.headers.get("X-Photo-Cache") || "UNKNOWN";
+
+            badge.textContent = cacheHeader;
+            badge.className = "badge " + (cacheHeader === "HIT" ? "hit" : "miss");
+            desc.textContent = cacheHeader === "HIT"
+                ? "(Image bytes served directly from Computer B Redis in-memory cache)"
+                : "(Image bytes read via single seek from Computer B Haystack volume file & cached in Redis)";
+
+            const blob = await response.blob();
+            img.src = URL.createObjectURL(blob);
+        })();
+    </script>
+</body>
+</html>

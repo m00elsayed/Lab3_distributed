@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Haystack Distributed Photo File System</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 900px;
+            margin: 30px auto;
+            padding: 0 20px;
+            color: #222;
+            background: #f7f8fa;
+        }
+        h1 { margin-bottom: 6px; }
+        .subtitle { color: #555; margin-bottom: 24px; font-size: 14px; }
+        .card {
+            background: #fff;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            padding: 18px;
+            margin-bottom: 22px;
+        }
+        .upload-row {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        button, .btn {
+            background: #1a56db;
+            color: #fff;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            text-decoration: none;
+            font-size: 14px;
+        }
+        button:hover, .btn:hover { background: #1444b0; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+            font-size: 14px;
+        }
+        th, td {
+            text-align: left;
+            padding: 10px 8px;
+            border-bottom: 1px solid #eee;
+        }
+        th { background: #f1f3f6; }
+        code {
+            background: #eef1f5;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 13px;
+        }
+        .empty { color: #666; font-style: italic; }
+    </style>
+</head>
+<body>
+    <h1>Haystack File System</h1>
+    <div class="subtitle">
+        Front-End Proxy (NGINX) &rarr; Directory Store (MongoDB + Redis on Computer A) &rarr; Photo Store (Haystack Volume + Redis on Computer B: <code>{{ storage_target }}</code>)
+    </div>
+
+    <div class="card">
+        <h3>Upload New Photo</h3>
+        <form action="/upload" method="post" enctype="multipart/form-data" class="upload-row">
+            <input type="file" name="photo" accept="image/*" required>
+            <button type="submit">Upload Photo</button>
+        </form>
+    </div>
+
+    <div class="card">
+        <h3>Directory Entries ({{ photos|length }})</h3>
+        {% if photos %}
+        <table>
+            <thead>
+                <tr>
+                    <th>Photo ID</th>
+                    <th>Filename</th>
+                    <th>Volume</th>
+                    <th>Offset (Bytes)</th>
+                    <th>Size (Bytes)</th>
+                    <th>Object Reference</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for p in photos %}
+                <tr>
+                    <td><code>{{ p.photo_id }}</code></td>
+                    <td>{{ p.filename }}</td>
+                    <td><code>{{ p.volume_id }}</code></td>
+                    <td>{{ p.offset }}</td>
+                    <td>{{ p.size }}</td>
+                    <td><code>{{ p.object_url }}</code></td>
+                    <td><a class="btn" href="/photo/{{ p.photo_id }}">Open</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <p class="empty">No photos stored yet. Upload an image above to append a needle to the Haystack volume.</p>
+        {% endif %}
+    </div>
+</body>
+</html>
